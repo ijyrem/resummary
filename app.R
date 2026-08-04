@@ -8,6 +8,7 @@ library(tidyr)
 library(purrr)
 library(tibble)
 library(rlang)
+library(pheatmap)
 
 
 # Workaround for Chromium Issue 468227 - no file to download
@@ -37,7 +38,23 @@ ui <- fluidPage(
   br(),
   br(),
   
-  tableOutput("preview")
+  tabsetPanel(
+    tabPanel(
+      "Table",
+      br(),
+      tableOutput("preview")
+    ),
+    tabPanel(
+      "Heatmap",
+      br(),
+      div(
+        style = "border: 1px solid #ddd; padding: 10px; height: 500px; width: 700px; resize: both; overflow: auto;",
+        plotOutput("image", width = "100%", height = "100%")
+      ),
+      br(),
+      br(),
+    )
+  )
 )
 
 server <- function(input, output, session){
@@ -140,6 +157,22 @@ server <- function(input, output, session){
       })
       
       
+      output$image <- renderPlot({
+        # Draw heatmap
+        mat <- as.matrix(merged_table[, -1])
+        mat <- as.matrix(sapply(merged_table[, -1], as.numeric))
+        mat_log <- log2(mat + 1)
+        rownames(mat_log) <- merged_table[[1]]
+        
+        legend_breaks <- seq(min(mat_log, na.rm = TRUE), max(mat_log, na.rm = TRUE), length.out = 6)
+        legend_labels <- paste0(round(2^legend_breaks - 1), "%")
+        pheatmap(mat_log, cluster_rows = FALSE, cluster_cols = FALSE, fontsize = 12, angle_col = 0,
+                 color = colorRampPalette(c("royalblue", "grey", "red"))(100),
+                 legend_breaks = legend_breaks, legend_labels = legend_labels)
+        
+      })
+      
+      
       output$preview <- renderTable({
         result()
       })
@@ -176,6 +209,7 @@ server <- function(input, output, session){
     content = function(file){
       write.xlsx(result(), file)
     }
+    
   )
   
 }
