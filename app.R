@@ -130,6 +130,8 @@ server <- function(input, output, session){
           reduce(processed, full_join, by = "sample") %>%
           mutate(across(-sample, ~replace_na(.x,0)))
         
+        cols <- merged_table$sample
+        
         well <- str_extract(c(colnames(merged_table)[-1], failed), "[A-H][0-9]+")
         row <- str_extract(well,"[A-H]")
         col <- as.integer(str_extract(well,"[0-9]+"))
@@ -143,13 +145,18 @@ server <- function(input, output, session){
           pivot_longer(-sample, names_to = "Sample", values_to = "value") %>%
           pivot_wider(names_from = sample, values_from = value)
         
+        FS_cols <- as.character(as.numeric(cols)[as.numeric(cols) %% 3 != 0])
+        final_table <- merged_table %>% mutate(EE = 100 - `0`, FS = rowSums(across(all_of(FS_cols)))) %>%
+          relocate(c(EE, FS), .after = "Sample")
+        
+        
         ##############################################
         ## End
         ##############################################
         
         incProgress(0.9, detail = "Preparing output")
         
-        result(merged_table)
+        result(final_table)
         
         output_filename(paste0("resummary_", tools::file_path_sans_ext(input$file$name), ".xlsx"))
         
